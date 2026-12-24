@@ -22,15 +22,15 @@ Este repositorio es mi cuaderno de pruebas para entender **qué tan bien program
 
 ## 🖼️ Vista rápida de los experimentos
 
-| 🐍 [Snake Game (12 LLMs)](snake_game/README.md) | 🎨 [Extractores de Paleta](paleta_colores/README.md) | 📊 [Dashboard de Ventas](dashboard_sales/README.md) | 📈 [Visualizador CSV](visualizador_forecasting/README.md) |
+| 🐍 [Snake Game (15 LLMs)](snake_game/README.md) | 🎨 [Extractores de Paleta](paleta_colores/README.md) | 📊 [Dashboard de Ventas](dashboard_sales/README.md) | 📈 [Visualizador CSV](visualizador_forecasting/README.md) |
 | :---: | :---: | :---: | :---: |
 | <img src="snake_game/images/Claude_Opus_4.5.png" height="140" alt="Snake Game"> | <img src="paleta_colores/images/Gemini_2.5_Pro_Preview_03_25.png" height="140" alt="Extractor de paleta"> | <img src="dashboard_sales/Dashboard_01.png" height="140" alt="Dashboard de ventas"> | <img src="visualizador_forecasting/csv_temporal_visualizer.png" height="140" alt="Visualizador CSV"> |
-| Mismo *prompt* one-shot en 12 modelos | Comparativa de 3 modelos con Color Thief | Prototipo completo en &lt; 5 min | Exploración de series temporales con Plotly |
+| Mismo *prompt* one-shot en 15 modelos | Comparativa de 4 modelos | Prototipo completo en &lt; 5 min | Exploración de series temporales con Plotly |
 
 ## 📂 Proyectos incluidos
 
-- 🐍 **[`snake_game/`](snake_game/README.md)** — **Comparativa de 12 LLMs bajo el mismo *prompt*** (`GPT-4o`, `GPT-5 Codex`, `Claude 3.5 / 4.5 / Opus 4.5`, `Gemini 2.0 / 2.5 Pro`, `DeepSeek R1`, `Grok Code Fast1`, `Llama 3.3`, `Phi 4`, `Qwen 2.5`). Evalúa si cumplen todas las reglas en un único HTML sin segundas oportunidades.
-- 🎨 **[`paleta_colores/`](paleta_colores/README.md)** — **Extractores de paleta de colores**: tres implementaciones (`GPT-4 Turbo`, `Gemini 2.5 Pro`, `Deepsite`) comparadas en algoritmo de extracción, manejo de `canvas`, CSS y experiencia de uso.
+- 🐍 **[`snake_game/`](snake_game/README.md)** — **Comparativa de 15 LLMs bajo el mismo *prompt*** (`GPT-4o`, `GPT-5 Codex`, `GPT-6.3 Astra`, `Claude 3.5 / 4.5 / Opus 4.5 / Opus 5.5`, `Gemini 2.0 / 2.5 Pro / Helium`, `DeepSeek R1`, `Grok Code Fast1`, `Llama 3.3`, `Phi 4`, `Qwen 2.5`). Evalúa si cumplen todas las reglas en un único HTML sin segundas oportunidades.
+- 🎨 **[`paleta_colores/`](paleta_colores/README.md)** — **Extractores de paleta de colores**: cuatro implementaciones (`GPT-4 Turbo`, `Gemini 2.5 Pro`, `Deepsite`, `Gemini Helium`) comparadas en algoritmo de extracción, manejo de `canvas`, CSS y experiencia de uso.
 - 📊 **[`dashboard_sales/`](dashboard_sales/README.md)** — **Dashboard de ventas**: prototipo interactivo generado con Claude 3.5 Sonnet en 3 iteraciones (< 5 minutos) sobre datos CSV ficticios, con mapa de calor, barras apiladas y filtros dinámicos.
 - 📈 **[`visualizador_forecasting/`](visualizador_forecasting/README.md)** — **Visualizador de series temporales CSV**: herramienta web hecha con Papa Parse y Plotly.js para revisar tendencia, estacionalidad, histogramas, *boxplots* con detección de outliers (IQR) y autocorrelación (ACF).
 - 🇬🇧 **[`aprende_ingles/`](aprende_ingles/README.md)** — **Aprende Inglés**: aplicación interactiva construida con React, TypeScript y Vite para practicar vocabulario y frases, con soporte opcional para `GEMINI_API_KEY`.

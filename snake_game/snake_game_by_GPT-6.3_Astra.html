@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake Game · Astra</title>
+<style>
+  * { box-sizing: border-box }
+  body {
+    margin: 0; min-height: 100svh; display: grid; place-items: center;
+    background: #0b0925; color: #fff; font: bold 16px "Courier New", monospace;
+    user-select: none; scrollbar-color: #8969fa #110e32;
+  }
+  canvas { display: block; image-rendering: pixelated }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1 }
+  main { width: min(91vw, 61svh, 570px); min-width: min(300px, 91vw); padding: 18px 0; container-type: inline-size }
+  h1 { margin: 0 0 4cqw; filter: drop-shadow(0 5px 8px #08032088) }
+  #logo { width: 108%; margin-left: -4% }
+  header, header div, footer, label, #actions, button, .keys { display: flex; align-items: center }
+  header, footer { justify-content: space-between }
+  header { padding: 0 1.5cqw; margin-bottom: 2.4cqw; font-size: clamp(13px, 3.2cqw, 18px); text-shadow: 0 2px #190e46 }
+  header div { gap: 1.5cqw; letter-spacing: .06em }
+  header canvas { width: 5.3cqw }
+  strong { font-size: 4.5cqw; color: #adff65 }
+  #best { color: #ffda51 }
+  .frame {
+    position: relative; background: #7454d5; padding: 2.5cqw;
+    border: 4px solid #0b0625; border-radius: 3cqw;
+    box-shadow: inset 0 4px #d6bcff, inset 0 -5px #432b91, inset 0 0 0 4px #9879fc, 0 8px 18px #0902258c;
+  }
+  .frame::before, .frame::after {
+    content: ""; position: absolute; width: 1cqw; height: 1cqw; left: 1cqw; top: 1cqw;
+    background: #faf4ff; box-shadow: 95cqw 0 #faf4ff; pointer-events: none;
+  }
+  .frame::after { top: auto; bottom: 1cqw }
+  #board { width: 100%; background: #100e2b; outline: 4px solid #27154e; touch-action: none }
+  #message { position: absolute; width: 78%; left: 11%; filter: drop-shadow(0 4px 2px #05031c) }
+  [hidden] { display: none !important }
+  #actions { justify-content: center; gap: 4cqw; margin: 4cqw 0 }
+  button {
+    justify-content: center; gap: 3cqw; height: max(44px, 12cqw); padding: 0 6cqw;
+    cursor: pointer; border: 4px solid #100c2b; background: #a7fa49; border-radius: 2cqw;
+    box-shadow: inset 0 4px #e6ffae, inset 0 -6px #57b230, 0 6px 12px #08032288;
+    color: #151833; font: inherit; font-size: max(16px, 4cqw); letter-spacing: .08em;
+  }
+  #play, #pause { width: 45% }
+  #play canvas { width: 19cqw; margin-bottom: 2px }
+  #play::before { content: ""; border: 2.5cqw solid transparent; border-right: 0; border-left: 3.6cqw solid; margin-bottom: 2px }
+  #exit { background: #cabaff; box-shadow: inset 0 4px #eee6ff, inset 0 -6px #8670da }
+  button:hover, label:hover { filter: brightness(1.13) }
+  button:active { transform: translateY(3px) }
+  :focus-visible { outline: 3px solid #ffeb86; outline-offset: 3px }
+  footer { font-size: clamp(12px, 3cqw, 17px); color: #f1e9ff; text-shadow: 0 2px 2px #08062c }
+  label, .keys { gap: 1.5cqw; min-height: 36px }
+  .keys span { display: grid; place-items: center; width: 5cqw; aspect-ratio: 1; background: #372f62; border: 1px solid #ad9bd6; border-radius: 4px }
+  .keys svg { width: 66%; fill: #fff }
+  .touch { display: none }
+  @media (pointer: coarse) { .keys { display: none } .touch { display: inline } }
+  label, input { cursor: pointer }
+  input { appearance: none; margin: 0; padding: 3px; background: #675a88; width: 2.4em; border-radius: 5px; font-size: inherit }
+  input::before { content: ""; display: block; width: 1em; height: 1em; background: #fff; border-radius: 2px }
+  input:checked { background: #a7fa49 }
+  input:checked::before { margin-left: auto; background: #15252f }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<main>
+  <h1 aria-label="SNAKE GAME"><canvas id="logo">SNAKE GAME</canvas></h1>
+  <header>
+    <div><canvas id="mini" aria-hidden="true"></canvas>LONGITUD <strong id="score">01/20</strong></div>
+    <div><canvas id="cup" aria-hidden="true"></canvas>RÉCORD <strong id="best">00</strong></div>
+  </header>
+  <div class="frame">
+    <canvas id="board" width="640" height="640" aria-label="Tablero de Snake. Recoge manzanas hasta alcanzar 20 segmentos."></canvas>
+    <canvas id="message" role="status" hidden></canvas>
+  </div>
+  <div id="actions" aria-live="polite">
+    <button id="play" aria-label="PLAY"><canvas id="start">PLAY</canvas></button>
+    <button id="pause" hidden>PAUSA</button>
+    <button id="retry" hidden>REINICIAR</button>
+    <button id="exit" hidden>SALIR</button>
+  </div>
+  <footer>
+    <div class="keys">Mover</div><span class="touch">Desliza para mover</span>
+    <label><input id="speed" type="checkbox" checked>Velocidad progresiva</label>
+  </footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function paint(ctx, fill, x, y, w = 1, h = 1) {
+  ctx.fillStyle = fill;
+  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+}
+
+// Each row is a seven-bit mask. Separate passes give the letters a stepped outline and depth.
+const letters = {
+  S: [63,127,96,62,3,127,126], N: [99,115,123,127,111,103,99],
+  A: [62,127,99,99,127,99,99], K: [99,103,110,124,110,103,99],
+  E: [127,127,96,126,96,127,127], G: [62,127,96,111,99,127,62],
+  M: [99,119,127,107,99,99,99], P: [126,127,99,127,126,96,96],
+  L: [96,96,96,96,96,127,127], Y: [99,99,119,62,28,28,28],
+  O: [62,127,99,99,99,127,62], V: [99,99,99,119,62,28,8],
+  R: [126,127,99,127,124,110,103], T: [127,127,28,28,28,28,28],
+  I: [126,126,24,24,24,126,126], C: [63,127,96,96,96,127,63]
+};
+function bitmap(canvas, text, colors) {
+  const c = canvas.getContext("2d"), blocks = [];
+  let x = 2, i = 0;
+  for (const char of text) {
+    if (char === " ") { x += 8; continue }
+    letters[char].forEach((bits, y) => {
+      for (let col = 0; col < 7; col++) {
+        if (bits & 64 >> col) blocks.push([x + col*3, 2 + y*3, colors[i % colors.length]]);
+      }
+    });
+    x += 25;
+    i++;
+  }
+  canvas.width = x - 2;
+  const raised = canvas !== $("start");
+  canvas.height = raised ? 29 : 23;
+  if (raised) {
+    for (const [x,y] of blocks) paint(c, "#090628", x-2,y-2,7,10);
+    for (const [x,y,color] of blocks) paint(c, color, x,y+3,3,3);
+    c.globalCompositeOperation = "source-atop";
+    paint(c, "#1c064477", 0,0,x,29);
+    c.globalCompositeOperation = "source-over";
+  }
+  for (const [x,y,color] of blocks) {
+    paint(c, color, x,y,3,3);
+    if (raised && y === 2) paint(c, "#ffffffaa", x,y,3,1);
+  }
+}
+bitmap($("logo"), "SNAKE GAME", ["#ff506f","#ff963f","#ffdf43","#9af63e","#32e7a5","#37dcff","#548fff","#bb72ff","#ff63bf"]);
+bitmap($("start"), "PLAY", ["#142038"]);
+for (const angle of [180,270,90,0]) {
+  document.querySelector(".keys").insertAdjacentHTML("beforeend",
+    '<span><svg aria-hidden="true" viewBox="0 0 12 12"><path transform="rotate('+angle+' 6 6)" d="M1 5H7V2L11 6 7 10V7H1Z"/></svg></span>');
+}
+
+function landscape() {
+  const canvas = $("scene"), c = canvas.getContext("2d");
+  const scale = Math.max(2, Math.round(innerHeight/300));
+  const w = canvas.width = Math.ceil(innerWidth/scale), h = canvas.height = Math.ceil(innerHeight/scale);
+  let seed = 193;
+  const rand = () => (seed = seed*16807 % 2147483647) / 2147483647;
+  const sky = c.createLinearGradient(0,0,0,h*.78);
+  ["#080823","#171349","#392471","#8b49ad","#ff809d"].forEach((color,i) => sky.addColorStop(i/4,color));
+  paint(c, sky, 0,0,w,h);
+  for (let i=0; i<w*h/350; i++) {
+    const x = rand()*w, y = rand()*h*.62;
+    if (Math.abs(x-w/2)<h*.35 && y<h*.3) continue;
+    paint(c, rand()>.5 ? "#eedfffbb" : "#b9a2ff77", x,y);
+    if (rand()<.08) {
+      paint(c, "#ccafff", x-1,y,3,1);
+      paint(c, "#fff7e2", x,y-2,1,5);
+    }
+  }
+  const mx = w*.85, my = h*(w<h ? .08 : .16), r = Math.round(h*.042);
+  const glow = c.createRadialGradient(mx,my,0,mx,my,4*r);
+  glow.addColorStop(0,"#ffdea950"); glow.addColorStop(1,"#e392ff00");
+  paint(c,glow,0,0,w,h);
+  for (let x=-r; x<=r; x++) for (let y=-r; y<=r; y++) {
+    if (x*x+y*y <= r*r && (x-r*.45)**2+(y+r*.4)**2 > r*r*.78) paint(c,"#fff4c4",mx+x,my+y);
+  }
+  for (let i=0; i<25; i++) {
+    const x = rand()*w, y = (.35+rand()*.32)*h;
+    for (let j=0; j<6; j++) paint(c,"#fa8bc72e",x+rand()*10-j*3,y+j,Math.ceil(rand()*8)+j*6,1);
+    paint(c,"#fdb5da42",x+rand()*22,y+8,Math.ceil(rand()*30),1);
+  }
+  function pine(x,y,size,color) {
+    paint(c,color,x,y-size,1,size+1);
+    for (let j=1; j<size*.89; j++) {
+      const width = Math.floor(j*(.13+.08*rand())*(.7+(j%6)/10));
+      paint(c,color,x-width,y-size+j,2*width+1,2);
+    }
+  }
+  for (const [layer,color] of ["#703c96","#502d84","#352267","#21194d","#120f35","#090920"].entries()) {
+    let noise = 0;
+    for (let x=0; x<w; x++) {
+      noise = noise*.92 + (rand()-.5)*(layer<3 ? 1.7 : 3);
+      const edge = Math.abs(x/w-.5)*2;
+      const ridge = Math.sin(x*.043+layer*7)+.42*Math.sin(x*.115+layer)+.6*Math.sin(x*.025+layer);
+      const y = Math.floor(h*(.72+layer*.065-.14*edge+.031*ridge)+noise);
+      paint(c,color,x,y,1,h);
+      if (layer<3 && Math.sin(x*.045+layer*7-1)>.25) paint(c,"#ff9fc840",x,y,1,Math.floor(rand()*3)+1);
+      if (layer>=3 && rand()<.32) pine(x,y,Math.round((.025+rand()*.055)*h),color);
+    }
+    if (layer>=4) for (const x of [0,.035,.092,.146,.83,.908,.96,.998]) {
+      pine(x*w,h,Math.round(h*(.12+Math.abs(x-.5)*rand()*.66)),color);
+    }
+  }
+}
+addEventListener("resize",landscape);
+landscape();
+
+const apple = [
+  "        rgGG","       rgGG","       r","   rrr rrrr","  rWWRRRRRRr"," rWWRRRRRRRRr",
+  " rWRRRRRRRRRr"," rRRRRRRRRRRr"," rRRRRRRRRRrr","  rRRRRRRRrr","   rrr rrrr"
+];
+const face = [
+  "   llllllllll","  lHHHHHHHHHHl"," lHHGGGGGGGGGGl"," lGGGWWWWGGGWWl"," lGGGWWBBGGWBBG",
+  " lGGGWWBBGGWBBG"," lGGGWWBBGGWBBG"," lGGGGWWGGGGWGG"," lGppGGGGGGGGGG"," gGGGGGBGGGGGBg",
+  " ggGGGGGBBBBBgg","  ggGGGyyyyygg","   gggggggggg"
+];
+const cup = ["  YYYYYYYYY  ","YYYWYYYYYYYYY","Y YWYYYYYYo Y","Y YYYYYYYYo Y"," YYYYyyyyooo ","   Yyyyyoo   ","    Yyyoo    ","     Yyo     ","     Yyo     ","   YYYYYYY   ","  ooooooooo  "];
+function sprite(ctx, art, x, y, pixel, red=false) {
+  const ink = { W:"#fff",B:"#11132e",R:"#ff344e",r:"#ac163b",p:"#ff9a79",Y:"#ffdd49",o:"#ec831e",y:"#ffed94",
+    G:red?"#ff3e59":"#95f638",g:red?"#c42246":"#39b235",H:red?"#ff9a91":"#e6ff95",l:red?"#ff6c6d":"#b9ff64" };
+  art.forEach((row,j) => [...row].forEach((letter,i) => {
+    if (ink[letter]) paint(ctx,ink[letter],x+i*pixel,y+j*pixel,pixel,pixel);
+  }));
+}
+for (const [id,art] of [["mini",face],["cup",cup]]) {
+  const icon = $(id);
+  icon.width = icon.height = 16;
+  sprite(icon.getContext("2d"),art,1,2,1);
+}
+
+const size = 20, target = 20;
+const directions = {ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+const digits = n => String(n).padStart(2,"0");
+const equal = (a,b) => a[0]===b[0] && a[1]===b[1];
+const preview = [[11,8],[10,8],[9,8],[8,8],[8,9],[8,10],[8,11],[7,11],[6,11],[5,11],[5,10],[5,9],[4,9]];
+class SnakeGame {
+  constructor() {
+    this.best = 0;
+    try { this.best = Number(localStorage.getItem("astra-best")) || 0 } catch {}
+    this.reset(false);
+  }
+  reset(active) {
+    this.state = active ? "ready" : "menu";
+    this.body = [[9,10]];
+    this.direction = [1,0];
+    this.queue = [];
+    this.placeFood();
+    $("message").hidden = $("exit").hidden = $("retry").hidden = true;
+    $("play").hidden = active;
+    $("pause").hidden = !active;
+    $("pause").textContent = "PAUSA";
+    this.update();
+    this.draw(1);
+  }
+  placeFood() {
+    do { this.food = [Math.floor(Math.random()*size), Math.floor(Math.random()*size)] }
+    while (this.body.some(cell => equal(cell,this.food)));
+  }
+  get delay() { return 185 - ($("speed").checked ? (this.body.length-1)*5 : 0) }
+  turn(direction) {
+    if (this.state === "ready") {
+      this.state = "playing";
+      this.direction = direction;
+      this.time = performance.now();
+      this.step();
+      this.tick = requestAnimationFrame(now => this.frame(now));
+    } else if (this.state === "playing" && this.queue.length<2) {
+      const [x,y] = this.queue.at(-1) || this.direction;
+      if (direction[0]*x + direction[1]*y === 0) this.queue.push(direction);
+    }
+  }
+  pause() {
+    if (this.state === "paused") {
+      this.state = this.beforePause;
+      $("pause").textContent = "PAUSA";
+      if (this.state === "playing") {
+        this.time += performance.now()-this.pausedAt;
+        this.tick = requestAnimationFrame(now => this.frame(now));
+      }
+    } else {
+      cancelAnimationFrame(this.tick);
+      this.beforePause = this.state;
+      this.state = "paused";
+      this.pausedAt = performance.now();
+      $("pause").textContent = "CONTINUAR";
+    }
+  }
+  step() {
+    this.direction = this.queue.shift() || this.direction;
+    const next = this.body[0].map((n,i) => n + this.direction[i]);
+    const eat = equal(next,this.food);
+    const solid = eat ? this.body : this.body.slice(0,-1);
+    if (next.some(n => n<0 || n>=size) || solid.some(cell => equal(cell,next))) return this.end(false);
+    this.previous = this.body;
+    this.body = [next,...solid];
+    if (eat) {
+      this.update();
+      if (this.body.length === target) return this.end(true);
+      this.placeFood();
+    }
+  }
+  frame(now) {
+    if (this.state !== "playing") return;
+    if (now-this.time >= this.delay) {
+      this.time = Math.max(this.time+this.delay,now-this.delay/2);
+      this.step();
+    }
+    if (this.state === "playing") {
+      this.draw(Math.max(0,(now-this.time)/this.delay));
+      this.tick = requestAnimationFrame(time => this.frame(time));
+    }
+  }
+  update() {
+    if (this.body.length>this.best && this.state==="playing") {
+      this.best = this.body.length;
+      try { localStorage.setItem("astra-best",this.best) } catch {}
+    }
+    $("score").textContent = digits(this.body.length)+"/"+target;
+    $("best").textContent = digits(this.best);
+  }
+  end(won) {
+    this.state = won ? "won" : "lost";
+    this.draw(1);
+    const message = $("message");
+    message.textContent = won ? "VICTORIA" : "GAME OVER";
+    message.setAttribute("aria-label",message.textContent);
+    bitmap(message,message.textContent,[won?"#adff4b":"#ff505d"]);
+    message.style.top = this.body[0][1] < size/2 ? "62%" : "27%";
+    message.hidden = $("retry").hidden = $("exit").hidden = false;
+    $("pause").hidden = true;
+    $("retry").focus({preventScroll:true});
+  }
+  draw(progress) {
+    const c = $("board").getContext("2d"), lost = this.state==="lost", menu = this.state==="menu";
+    c.clearRect(0,0,640,640);
+    for (let x=0; x<640; x+=32) {
+      paint(c,"#211c42",x,0,1,640);
+      paint(c,"#211c42",0,x,640,1);
+    }
+    const [fx,fy] = menu ? [15,8] : this.food;
+    const p = menu ? 4 : 2;
+    const fruit = menu ? 5 : 2;
+    if (this.state!=="won") sprite(c,apple,fx*32+16-7*fruit,fy*32+16-6*fruit,fruit);
+    const snake = menu ? preview : this.body;
+    for (let i=snake.length-1; i>=0; i--) {
+      const [x,y] = snake[i].map((v,j) => {
+        const from = this.previous?.[i]?.[j] ?? v;
+        return (from+(v-from)*progress)*32+16;
+      });
+      if (i===0) {
+        c.save();
+        c.translate(x,y);
+        c.rotate(Math.atan2(this.direction[1],this.direction[0]));
+        if (this.direction[0]<0) c.scale(1,-1);
+        sprite(c,face,-8*p,-7*p,p,lost);
+        if (menu) {
+          paint(c,"#ff5178",4*p,3*p,7*p,p);
+          for (const dy of [2,4]) paint(c,"#ff5178",11*p,dy*p,2*p,p);
+        }
+        c.restore();
+      } else {
+        const r = menu ? 16 : 15;
+        paint(c,lost?"#c22b47":"#39ac35",x-r,y-r,2*r,2*r);
+        paint(c,lost?"#ff455c":"#8ce837",x-r+2,y-r,2*r-4,2*r-5);
+        paint(c,lost?"#ff9392":"#c7ff60",x-r+4,y-r+2,2*r-8,4);
+      }
+    }
+  }
+}
+const game = new SnakeGame();
+$("play").onclick = $("retry").onclick = () => game.reset(true);
+$("pause").onclick = () => game.pause();
+$("exit").onclick = () => { game.reset(false); $("play").focus({preventScroll:true}) };
+addEventListener("keydown",event => {
+  if (directions[event.key] && ["ready","playing"].includes(game.state)) {
+    event.preventDefault();
+    if (!event.repeat) game.turn(directions[event.key]);
+  }
+});
+let origin;
+$("board").onpointerdown = e => { origin = e; $("board").setPointerCapture(e.pointerId) };
+$("board").onpointermove = e => {
+  if (!origin || origin.pointerId!==e.pointerId) return;
+  const dx = e.clientX-origin.clientX, dy = e.clientY-origin.clientY;
+  if (Math.max(Math.abs(dx),Math.abs(dy))<14) return;
+  game.turn(Math.abs(dx)>Math.abs(dy) ? [Math.sign(dx),0] : [0,Math.sign(dy)]);
+  origin = e;
+};
+$("board").onlostpointercapture = () => { origin = null };
+</script>
+</body>
+</html>
