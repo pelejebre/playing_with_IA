@@ -25,12 +25,12 @@ This repository is my hands-on sandbox to test **how well language models actual
 | 🐍 [Snake Game (15 LLMs)](snake_game/README.md) | 🎨 [Palette Extractors](paleta_colores/README.md) | 📊 [Sales Dashboard](dashboard_sales/README.md) | 📈 [CSV Visualizer](visualizador_forecasting/README.md) |
 | :---: | :---: | :---: | :---: |
 | <img src="snake_game/images/Claude_Opus_4.5.png" height="140" alt="Snake Game"> | <img src="paleta_colores/images/Gemini_2.5_Pro_Preview_03_25.png" height="140" alt="Color Palette Extractor"> | <img src="dashboard_sales/Dashboard_01.png" height="140" alt="Sales Dashboard"> | <img src="visualizador_forecasting/csv_temporal_visualizer.png" height="140" alt="CSV Visualizer"> |
-| Same one-shot prompt across 15 models | 4-model comparison | Full prototype in &lt; 5 min | Time series explorer with Plotly |
+| Same one-shot prompt across 15 models | 6-model comparison | Full prototype in &lt; 5 min | Time series explorer with Plotly |
 
 ## 📂 Included projects
 
 - 🐍 **[`snake_game/`](snake_game/README.md)** — **15-LLM same-prompt benchmark** (`GPT-4o`, `GPT-5 Codex`, `GPT-6.3 Astra`, `Claude 3.5 / 4.5 / Opus 4.5 / Opus 5.5`, `Gemini 2.0 / 2.5 Pro / Helium`, `DeepSeek R1`, `Grok Code Fast1`, `Llama 3.3`, `Phi 4`, `Qwen 2.5`), evaluating one-shot adherence to rules in a single HTML file.
-- 🎨 **[`paleta_colores/`](paleta_colores/README.md)** — **Color palette extractors**: four implementations (`GPT-4 Turbo`, `Gemini 2.5 Pro`, `Deepsite`, `Gemini Helium`) compared on extraction logic, `canvas` handling, CSS, and UX.
+- 🎨 **[`paleta_colores/`](paleta_colores/README.md)** — **Color palette extractors**: six implementations (`GPT-4 Turbo`, `Gemini 2.5 Pro`, `Deepsite`, `Gemini Helium`, `Claude Opus 5.5`, `GPT-6.3 Astra`) compared on extraction logic, `canvas` handling, CSS, and UX.
 - 📊 **[`dashboard_sales/`](dashboard_sales/README.md)** — **Sales dashboard**: interactive prototype generated with Claude 3.5 Sonnet in 3 iterations (< 5 minutes) on sample CSV data, featuring heatmaps, stacked bars, and dynamic filters.
 - 📈 **[`visualizador_forecasting/`](visualizador_forecasting/README.md)** — **CSV time series visualizer**: browser tool built with Papa Parse and Plotly.js for trend/seasonality, histograms, IQR outlier boxplots, and autocorrelation (ACF).
 - 🇬🇧 **[`aprende_ingles/`](aprende_ingles/README.md)** — **Aprende Inglés**: interactive web app built with React, TypeScript, and Vite for vocabulary and phrase practice, with optional `GEMINI_API_KEY` support.

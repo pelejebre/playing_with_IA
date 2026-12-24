@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Extractor de paleta de colores</title>
+<meta name="description" content="Extrae los colores predominantes de cualquier imagen, edítalos, guárdalos y compártelos. 100% en el navegador.">
+<style>
+  :root {
+    --bg: #f4f1ec;
+    --surface: #fffdf9;
+    --ink: #1d1b19;
+    --ink-soft: #6b655d;
+    --line: #e3ddd3;
+    --accent: #1d1b19;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(29,27,25,.06), 0 8px 24px -12px rgba(29,27,25,.18);
+    --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 56px; }
+
+  /* Header */
+  header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 24px; flex-wrap: wrap; margin-bottom: 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px; overflow: hidden;
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+    box-shadow: var(--shadow); flex-shrink: 0;
+  }
+  .logo span:nth-child(1) { background: #e4572e; }
+  .logo span:nth-child(2) { background: #f3a712; }
+  .logo span:nth-child(3) { background: #29335c; }
+  .logo span:nth-child(4) { background: #669bbc; }
+  h1 { font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.1; margin: 0; letter-spacing: -.02em; font-weight: 700; }
+  .tagline { margin: 4px 0 0; color: var(--ink-soft); font-size: .95rem; }
+
+  /* Buttons */
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); font: inherit; font-weight: 600; font-size: .92rem;
+    padding: 10px 16px; border-radius: 10px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: background .15s, border-color .15s, transform .1s, box-shadow .15s;
+  }
+  .btn:hover { border-color: #c9c1b4; background: #fff; }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible, .dropzone:focus-visible, .swatch-btn:focus-visible { outline: 3px solid #669bbc; outline-offset: 2px; }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: #3a3632; border-color: #3a3632; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+  /* Layout */
+  main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .card-head h2 { font-size: 1rem; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  .muted { color: var(--ink-soft); font-size: .85rem; }
+
+  /* Preview / dropzone */
+  .dropzone {
+    position: relative; border: 2px dashed #cfc7ba; border-radius: 12px;
+    aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden;
+    background:
+      repeating-conic-gradient(#f1ece4 0 25%, #f8f5f0 0 50%) 0 0 / 22px 22px;
+    cursor: pointer; transition: border-color .15s, background-color .15s;
+  }
+  .dropzone.dragging { border-color: var(--ink); }
+  .dropzone.has-image { border-style: solid; border-color: var(--line); cursor: default; }
+  .dropzone img { width: 100%; height: 100%; object-fit: contain; display: none; }
+  .dropzone.has-image img { display: block; }
+  .dropzone.has-image .placeholder { display: none; }
+  .placeholder { text-align: center; padding: 24px; color: var(--ink-soft); }
+  .placeholder svg { width: 44px; height: 44px; color: #a99f90; margin-bottom: 8px; }
+  .placeholder strong { display: block; color: var(--ink); font-size: 1rem; margin-bottom: 2px; }
+  .file-meta { margin-top: 12px; font-size: .82rem; color: var(--ink-soft); min-height: 1.3em; word-break: break-all; }
+  .upload-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .upload-row .btn-primary { flex: 1 1 auto; justify-content: center; }
+
+  .control { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .control label { display: flex; justify-content: space-between; font-size: .88rem; font-weight: 600; margin-bottom: 8px; }
+  .control output { font-family: var(--mono); font-weight: 600; }
+  input[type="range"] { width: 100%; accent-color: var(--ink); }
+
+  /* Palette strip */
+  .strip {
+    display: flex; height: 56px; border-radius: 10px; overflow: hidden;
+    margin-bottom: 18px; border: 1px solid var(--line);
+  }
+  .strip div { flex: 1; transition: background-color .2s, flex-grow .3s; }
+
+  /* Swatches */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .swatch {
+    border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    background: var(--surface); display: flex; flex-direction: column;
+    animation: pop .35s ease both;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+  .swatch-color {
+    aspect-ratio: 1 / 1; position: relative; display: flex;
+    align-items: flex-end; justify-content: space-between; padding: 10px;
+    transition: background-color .2s;
+  }
+  .swatch-color .pct {
+    font-family: var(--mono); font-size: .72rem; font-weight: 600;
+    padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.28);
+    backdrop-filter: blur(4px);
+  }
+  .swatch-color.dark-text { color: #1d1b19; }
+  .swatch-color.light-text { color: #fff; }
+  .swatch-color.light-text .pct { background: rgba(0,0,0,.22); }
+  .picker {
+    position: relative; width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(255,255,255,.85); display: grid; place-items: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18); cursor: pointer; color: #1d1b19;
+    transition: transform .15s;
+  }
+  .picker:hover { transform: scale(1.08); }
+  .picker svg { width: 16px; height: 16px; pointer-events: none; }
+  .picker input[type="color"] {
+    position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%;
+    cursor: pointer; border: 0; padding: 0;
+  }
+  .swatch-info { padding: 10px 12px 12px; display: grid; gap: 4px; }
+  .swatch-btn {
+    all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; font-family: var(--mono); font-size: .82rem; padding: 3px 6px; margin: 0 -6px;
+    border-radius: 6px; transition: background .15s;
+  }
+  .swatch-btn:hover { background: #f1ece4; }
+  .swatch-btn .lbl { color: var(--ink-soft); font-family: var(--font); font-size: .7rem; font-weight: 700; letter-spacing: .06em; }
+  .swatch-btn .val { font-weight: 600; }
+  .swatch-btn.hex .val { font-size: .95rem; text-transform: uppercase; }
+
+  .empty { text-align: center; padding: 56px 20px; color: var(--ink-soft); }
+  .empty .ghost { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
+  .empty .ghost span { width: 44px; height: 44px; border-radius: 10px; background: #ebe5db; }
+  .empty .ghost span:nth-child(2) { opacity: .8; } .empty .ghost span:nth-child(3) { opacity: .6; }
+  .empty .ghost span:nth-child(4) { opacity: .4; } .empty .ghost span:nth-child(5) { opacity: .2; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .share-box { display: none; margin-top: 14px; gap: 8px; }
+  .share-box.show { display: flex; }
+  .share-box input {
+    flex: 1; min-width: 0; font-family: var(--mono); font-size: .8rem; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: #f8f5f0; color: var(--ink);
+  }
+
+  .shared-banner {
+    display: none; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 16px;
+    border-radius: 10px; background: #eef4f8; border: 1px solid #cfe0ea; font-size: .88rem; color: #29335c;
+  }
+  .shared-banner.show { display: flex; }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px);
+    background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: .9rem; font-weight: 500; opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 10;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .loading { position: absolute; inset: 0; display: none; place-items: center; background: rgba(255,253,249,.7); font-weight: 600; }
+  .loading.show { display: grid; }
+
+  footer { margin-top: 36px; text-align: center; color: var(--ink-soft); font-size: .82rem; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+  @media (max-width: 880px) {
+    main { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .wrap { padding: 20px 14px 40px; }
+    .swatches { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .actions .btn { flex: 1 1 calc(50% - 10px); justify-content: center; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div>
+        <h1>Extractor de paleta de colores</h1>
+        <p class="tagline">Sube una imagen y obtén sus colores predominantes. Todo ocurre en tu navegador.</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Columna izquierda: imagen -->
+    <section class="card" aria-labelledby="img-title">
+      <div class="card-head">
+        <h2 id="img-title">Imagen</h2>
+        <span class="muted">JPG, PNG, WEBP, GIF</span>
+      </div>
+
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Zona para soltar o seleccionar una imagen">
+        <img id="preview" alt="Vista previa de la imagen subida">
+        <div class="placeholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+          <strong>Arrastra una imagen aquí</strong>
+          <span>o pulsa “Subir imagen”</span>
+        </div>
+        <div class="loading" id="loading">Analizando colores…</div>
+      </div>
+      <div class="file-meta" id="fileMeta"></div>
+
+      <div class="upload-row">
+        <button class="btn btn-primary" id="uploadBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+          Subir imagen
+        </button>
+        <button class="btn" id="sampleBtn" type="button" title="Cargar una imagen de ejemplo generada">Probar ejemplo</button>
+        <input type="file" id="fileInput" accept="image/*" class="sr-only" tabindex="-1">
+      </div>
+
+      <div class="control">
+        <label for="countRange">Número de colores <output id="countOut" for="countRange">6</output></label>
+        <input type="range" id="countRange" min="5" max="10" value="6" step="1">
+      </div>
+    </section>
+
+    <!-- Columna derecha: paleta -->
+    <section class="card" aria-labelledby="pal-title">
+      <div class="card-head">
+        <h2 id="pal-title">Paleta</h2>
+        <span class="muted">Clic en HEX/RGB para copiar · ✎ para editar</span>
+      </div>
+
+      <div class="shared-banner" id="sharedBanner">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        Estás viendo una paleta compartida mediante enlace.
+      </div>
+
+      <div class="strip" id="strip" aria-hidden="true" hidden></div>
+
+      <div id="swatches" class="swatches" aria-live="polite"></div>
+      <div class="empty" id="empty">
+        <div class="ghost" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        Aún no hay paleta. Sube una imagen para empezar.
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="jsonBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M10 13l-2 2 2 2M14 13l2 2-2 2"/></svg>
+          Guardar JSON
+        </button>
+        <button class="btn" id="pngBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          Guardar PNG
+        </button>
+        <button class="btn" id="cssBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>
+          Copiar CSS
+        </button>
+        <button class="btn btn-primary" id="shareBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+          Compartir
+        </button>
+      </div>
+      <div class="share-box" id="shareBox">
+        <label for="shareUrl" class="sr-only">Enlace para compartir</label>
+        <input type="text" id="shareUrl" readonly>
+        <button class="btn" id="copyShareBtn" type="button">Copiar</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>Extracción por cuantización <em>median cut</em> + refinamiento k-means sobre <code>canvas.getImageData()</code>. Sin servidores, sin librerías externas.</footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Estado ----------
+  const state = {
+    colors: [],        // [{ r, g, b, pct }]
+    pixels: null,      // muestras de la imagen actual (para recalcular)
+    fileName: 'paleta'
+  };
+
+  // ---------- DOM ----------
+  const $ = (id) => document.getElementById(id);
+  const dropzone = $('dropzone'), preview = $('preview'), fileInput = $('fileInput');
+  const fileMeta = $('fileMeta'), loading = $('loading');
+  const swatchesEl = $('swatches'), emptyEl = $('empty'), stripEl = $('strip');
+  const countRange = $('countRange'), countOut = $('countOut');
+  const shareBox = $('shareBox'), shareUrl = $('shareUrl'), sharedBanner = $('sharedBanner');
+  const actionBtns = ['jsonBtn', 'pngBtn', 'cssBtn', 'shareBtn'].map($);
+
+  // ---------- Utilidades de color ----------
+  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  const toHex = ({ r, g, b }) => '#' + [r, g, b].map((v) => clamp(v).toString(16).padStart(2, '0')).join('');
+  const toRgbStr = ({ r, g, b }) => `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`;
+  const fromHex = (hex) => {
+    let h = String(hex).trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(h)) h = h.split('').map((c) => c + c).join('');
+    if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+    const n = parseInt(h, 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  };
+  // Luminancia relativa WCAG para decidir el color del texto
+  const luminance = ({ r, g, b }) => {
+    const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const isLight = (c) => luminance(c) > 0.36;
+
+  // ---------- Algoritmo de extracción ----------
+  // 1) Muestreo de píxeles mediante canvas
+  function samplePixels(img) {
+    const MAX = 220; // reducir la imagen acelera el análisis sin perder representatividad
+    const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const out = [];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 125) continue; // ignorar píxeles transparentes
+      out.push([data[i], data[i + 1], data[i + 2]]);
+    }
+    return out;
+  }
+
+  // 2) Median cut: divide el cubo RGB recursivamente por el canal de mayor rango
+  function medianCut(pixels, k) {
+    const boxes = [pixels];
+    const range = (box) => {
+      const mn = [255, 255, 255], mx = [0, 0, 0];
+      for (const p of box) for (let c = 0; c < 3; c++) { if (p[c] < mn[c]) mn[c] = p[c]; if (p[c] > mx[c]) mx[c] = p[c]; }
+      const r = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]];
+      const ch = r.indexOf(Math.max(...r));
+      return { ch, size: r[ch] };
+    };
+    while (boxes.length < k) {
+      // elegir la caja con mayor (rango * población)
+      let best = -1, bestScore = -1, bestCh = 0;
+      boxes.forEach((b, i) => {
+        if (b.length < 2) return;
+        const { ch, size } = range(b);
+        const score = size * Math.sqrt(b.length);
+        if (score > bestScore) { bestScore = score; best = i; bestCh = ch; }
+      });
+      if (best < 0 || bestScore === 0) break;
+      const box = boxes[best].slice().sort((a, b) => a[bestCh] - b[bestCh]);
+      const mid = box.length >> 1;
+      boxes.splice(best, 1, box.slice(0, mid), box.slice(mid));
+    }
+    return boxes.map((b) => {
+      const s = [0, 0, 0];
+      for (const p of b) { s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; }
+      return [s[0] / b.length, s[1] / b.length, s[2] / b.length];
+    });
+  }
+
+  // 3) Refinamiento k-means partiendo de los centros del median cut
+  function kmeans(pixels, centers, iterations = 8) {
+    const k = centers.length;
+    let counts = new Array(k).fill(0);
+    for (let it = 0; it < iterations; it++) {
+      const sums = Array.from({ length: k }, () => [0, 0, 0]);
+      counts = new Array(k).fill(0);
+      for (const p of pixels) {
+        let bi = 0, bd = Infinity;
+        for (let j = 0; j < k; j++) {
+          const c = centers[j];
+          // distancia "redmean": aproximación perceptual barata
+          const rm = (p[0] + c[0]) / 2;
+          const dr = p[0] - c[0], dg = p[1] - c[1], db = p[2] - c[2];
+          const d = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db;
+          if (d < bd) { bd = d; bi = j; }
+        }
+        sums[bi][0] += p[0]; sums[bi][1] += p[1]; sums[bi][2] += p[2]; counts[bi]++;
+      }
+      let moved = 0;
+      for (let j = 0; j < k; j++) {
+        if (!counts[j]) continue;
+        const n = [sums[j][0] / counts[j], sums[j][1] / counts[j], sums[j][2] / counts[j]];
+        moved += Math.abs(n[0] - centers[j][0]) + Math.abs(n[1] - centers[j][1]) + Math.abs(n[2] - centers[j][2]);
+        centers[j] = n;
+      }
+      if (moved < 1) break;
+    }
+    return centers.map((c, i) => ({ c, n: counts[i] }));
+  }
+
+  function extractPalette(pixels, k) {
+    if (!pixels.length) return [];
+    // Pedimos algunos centros extra y fusionamos los casi idénticos para evitar duplicados
+    const raw = kmeans(pixels, medianCut(pixels, k + 3)).filter((x) => x.n > 0);
+    raw.sort((a, b) => b.n - a.n);
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const merged = [];
+    for (const item of raw) {
+      const twin = merged.find((m) => dist(m.c, item.c) < 22);
+      if (twin) {
+        const t = twin.n + item.n;
+        twin.c = twin.c.map((v, i) => (v * twin.n + item.c[i] * item.n) / t);
+        twin.n = t;
+      } else merged.push({ c: item.c.slice(), n: item.n });
+    }
+    merged.sort((a, b) => b.n - a.n);
+    // Selección con diversidad: prioriza colores frecuentes pero distintos entre sí
+    const picked = [], skipped = [];
+    for (const m of merged) {
+      if (picked.length >= k) break;
+      (picked.some((p) => dist(p.c, m.c) < 48) ? skipped : picked).push(m);
+    }
+    while (picked.length < k && skipped.length) picked.push(skipped.shift());
+    picked.sort((a, b) => b.n - a.n);
+    // Si la imagen tiene muy pocos colores, completamos con variaciones de luminosidad
+    const origLen = picked.length;
+    while (picked.length < k && origLen) {
+      const base = picked[picked.length % origLen];
+      const f = picked.length % 2 ? 0.72 : 1.28;
+      picked.push({ c: base.c.map((v) => clamp(v * f)), n: 0 });
+    }
+    const total = pixels.length;
+    return picked.map(({ c, n }) => ({ r: clamp(c[0]), g: clamp(c[1]), b: clamp(c[2]), pct: n / total }));
+  }
+
+  // ---------- Render ----------
+  const editIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+
+  function render() {
+    const has = state.colors.length > 0;
+    emptyEl.hidden = has;
+    stripEl.hidden = !has;
+    actionBtns.forEach((b) => (b.disabled = !has));
+    swatchesEl.innerHTML = '';
+    stripEl.innerHTML = '';
+    if (!has) return;
+
+    state.colors.forEach((col, i) => {
+      const hex = toHex(col), rgb = toRgbStr(col);
+
+      const seg = document.createElement('div');
+      seg.style.background = hex;
+      seg.style.flexGrow = col.pct ? Math.max(0.35, col.pct * 10) : 1;
+      stripEl.appendChild(seg);
+
+      const card = document.createElement('article');
+      card.className = 'swatch';
+      card.style.animationDelay = `${i * 40}ms`;
+      card.innerHTML = `
+        <div class="swatch-color ${isLight(col) ? 'dark-text' : 'light-text'}" style="background:${hex}">
+          <span class="pct">${col.pct ? (col.pct * 100).toFixed(1) + '%' : 'manual'}</span>
+          <label class="picker" title="Editar color">
+            ${editIcon}
+            <input type="color" value="${hex}" aria-label="Editar color ${i + 1}">
+          </label>
+        </div>
+        <div class="swatch-info">
+          <button class="swatch-btn hex" type="button" data-copy="${hex.toUpperCase()}" aria-label="Copiar HEX ${hex}"><span class="lbl">HEX</span><span class="val">${hex}</span></button>
+          <button class="swatch-btn" type="button" data-copy="${rgb}" aria-label="Copiar ${rgb}"><span class="lbl">RGB</span><span class="val">${clamp(col.r)}, ${clamp(col.g)}, ${clamp(col.b)}</span></button>
+        </div>`;
+
+      const picker = card.querySelector('input[type="color"]');
+      // 'input' actualiza en vivo sin reconstruir todo (para no cerrar el selector nativo)
+      picker.addEventListener('input', (e) => {
+        const c = fromHex(e.target.value);
+        Object.assign(state.colors[i], c);
+        updateSwatch(card, seg, state.colors[i]);
+      });
+      picker.addEventListener('change', () => { if (shareBox.classList.contains('show')) shareUrl.value = buildShareUrl(); });
+
+      swatchesEl.appendChild(card);
+    });
+  }
+
+  function updateSwatch(card, seg, col) {
+    const hex = toHex(col), rgb = toRgbStr(col);
+    const box = card.querySelector('.swatch-color');
+    box.style.background = hex;
+    box.classList.toggle('dark-text', isLight(col));
+    box.classList.toggle('light-text', !isLight(col));
+    seg.style.background = hex;
+    const [hexBtn, rgbBtn] = card.querySelectorAll('.swatch-btn');
+    hexBtn.dataset.copy = hex.toUpperCase();
+    hexBtn.querySelector('.val').textContent = hex;
+    rgbBtn.dataset.copy = rgb;
+    rgbBtn.querySelector('.val').textContent = `${col.r}, ${col.g}, ${col.b}`;
+  }
+
+  // ---------- Carga de imagen ----------
+  function loadFile(file) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast('El archivo no es una imagen válida'); return; }
+    const reader = new FileReader();
+    reader.onload = () => loadSrc(reader.result, file.name, file.size);
+    reader.onerror = () => toast('No se pudo leer el archivo');
+    reader.readAsDataURL(file);
+  }
+
+  function loadSrc(src, name, size) {
+    loading.classList.add('show');
+    const img = new Image();
+    img.onload = () => {
+      preview.src = src;
+      dropzone.classList.add('has-image');
+      state.fileName = (name || 'paleta').replace(/\.[^.]+$/, '');
+      fileMeta.textContent = `${name} · ${img.naturalWidth}×${img.naturalHeight}px` + (size ? ` · ${formatBytes(size)}` : '');
+      // dejamos respirar al UI antes del cálculo
+      requestAnimationFrame(() => setTimeout(() => {
+        state.pixels = samplePixels(img);
+        state.colors = extractPalette(state.pixels, +countRange.value);
+        loading.classList.remove('show');
+        sharedBanner.classList.remove('show');
+        shareBox.classList.remove('show');
+        if (!state.colors.length) toast('La imagen es completamente transparente');
+        render();
+      }, 20));
+    };
+    img.onerror = () => { loading.classList.remove('show'); toast('No se pudo cargar la imagen'); };
+    img.src = src;
+  }
+
+  const formatBytes = (b) => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+
+  // Imagen de ejemplo generada en canvas (sin dependencias externas)
+  function makeSampleImage() {
+    const c = document.createElement('canvas');
+    c.width = 800; c.height = 600;
+    const x = c.getContext('2d');
+    const sky = x.createLinearGradient(0, 0, 0, 380);
+    sky.addColorStop(0, '#29335c'); sky.addColorStop(0.55, '#c8553d'); sky.addColorStop(1, '#f3a712');
+    x.fillStyle = sky; x.fillRect(0, 0, 800, 600);
+    x.fillStyle = '#ffe8a3'; x.beginPath(); x.arc(560, 330, 70, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#5b3758';
+    x.beginPath(); x.moveTo(0, 380); x.lineTo(160, 240); x.lineTo(300, 360); x.lineTo(460, 210); x.lineTo(640, 370); x.lineTo(800, 280); x.lineTo(800, 600); x.lineTo(0, 600); x.fill();
+    x.fillStyle = '#1f2a44';
+    x.beginPath(); x.moveTo(0, 460); x.quadraticCurveTo(220, 360, 420, 450); x.quadraticCurveTo(620, 530, 800, 420); x.lineTo(800, 600); x.lineTo(0, 600); x.fill();
+    const sea = x.createLinearGradient(0, 500, 0, 600);
+    sea.addColorStop(0, '#2f6f73'); sea.addColorStop(1, '#13363a');
+    x.fillStyle = sea; x.fillRect(0, 520, 800, 80);
+    return c.toDataURL('image/png');
+  }
+
+  // ---------- Exportar ----------
+  function download(name, blobOrUrl) {
+    const a = document.createElement('a');
+    const url = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    if (typeof blobOrUrl !== 'string') setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function saveJSON() {
+    const payload = {
+      name: state.fileName,
+      createdAt: new Date().toISOString(),
+      colors: state.colors.map((c) => ({
+        hex: toHex(c),
+        rgb: { r: c.r, g: c.g, b: c.b },
+        rgbString: toRgbStr(c),
+        percentage: +(c.pct * 100).toFixed(2)
+      })),
+      shareUrl: buildShareUrl()
+    };
+    download(`${state.fileName}-paleta.json`, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    toast('Paleta guardada como JSON');
+  }
+
+  function savePNG() {
+    const n = state.colors.length;
+    const sw = 220, sh = 260, pad = 40, gap = 16;
+    const W = pad * 2 + n * sw + (n - 1) * gap, H = pad * 2 + sh + 50;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fffdf9'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#1d1b19'; x.font = '600 22px "Segoe UI", system-ui, sans-serif';
+    x.fillText(`Paleta · ${state.fileName}`, pad, pad + 6);
+    state.colors.forEach((col, i) => {
+      const px = pad + i * (sw + gap), py = pad + 30;
+      x.save();
+      roundRect(x, px, py, sw, sh, 14); x.clip();
+      x.fillStyle = toHex(col); x.fillRect(px, py, sw, sh - 76);
+      x.fillStyle = '#f4f1ec'; x.fillRect(px, py + sh - 76, sw, 76);
+      x.restore();
+      x.fillStyle = '#1d1b19'; x.font = '700 20px Consolas, monospace';
+      x.fillText(toHex(col).toUpperCase(), px + 16, py + sh - 44);
+      x.fillStyle = '#6b655d'; x.font = '15px Consolas, monospace';
+      x.fillText(toRgbStr(col), px + 16, py + sh - 18);
+    });
+    c.toBlob((blob) => { download(`${state.fileName}-paleta.png`, blob); toast('Paleta guardada como PNG'); });
+  }
+
+  function roundRect(x, px, py, w, h, r) {
+    x.beginPath();
+    x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r);
+    x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath();
+  }
+
+  function copyCSS() {
+    const css = ':root {\n' + state.colors.map((c, i) => `  --color-${i + 1}: ${toHex(c)};`).join('\n') + '\n}';
+    copy(css, 'Variables CSS copiadas');
+  }
+
+  // ---------- Compartir ----------
+  function buildShareUrl() {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    const params = new URLSearchParams();
+    params.set('palette', state.colors.map(toHex).join(','));
+    url.search = params.toString(); // '#' se codifica como %23 automáticamente
+    return url.toString();
+  }
+
+  function share() {
+    const link = buildShareUrl();
+    shareUrl.value = link;
+    shareBox.classList.add('show');
+    history.replaceState(null, '', link);
+    copy(link, 'Enlace copiado al portapapeles');
+    shareUrl.select();
+  }
+
+  function loadFromUrl() {
+    const params = new URLSearchParams(location.search);
+    if (params.has('demo')) { loadSrc(makeSampleImage(), 'ejemplo-atardecer.png'); return; }
+    const raw = params.get('palette');
+    if (!raw) return;
+    const colors = raw.split(',').map(fromHex).filter(Boolean).slice(0, 16);
+    if (!colors.length) { toast('El enlace no contiene una paleta válida'); return; }
+    state.colors = colors.map((c) => ({ ...c, pct: 0 }));
+    state.fileName = 'paleta-compartida';
+    sharedBanner.classList.add('show');
+    render();
+  }
+
+  // ---------- Portapapeles / toast ----------
+  async function copy(text, msg) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const t = document.createElement('textarea');
+      t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch { /* sin soporte */ }
+      t.remove();
+    }
+    toast(msg || `Copiado: ${text}`);
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  // ---------- Eventos ----------
+  $('uploadBtn').addEventListener('click', () => fileInput.click());
+  $('sampleBtn').addEventListener('click', () => loadSrc(makeSampleImage(), 'ejemplo-atardecer.png'));
+  fileInput.addEventListener('change', (e) => { loadFile(e.target.files[0]); fileInput.value = ''; });
+
+  dropzone.addEventListener('click', () => { if (!dropzone.classList.contains('has-image')) fileInput.click(); });
+  dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  ['dragenter', 'dragover'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('dragging'); }));
+  ['dragleave', 'drop'].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('dragging'); }));
+  dropzone.addEventListener('drop', (e) => loadFile(e.dataTransfer.files[0]));
+  // Pegar imagen desde el portapapeles
+  window.addEventListener('paste', (e) => {
+    const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+    if (item) loadFile(item.getAsFile());
+  });
+
+  countRange.addEventListener('input', () => {
+    countOut.textContent = countRange.value;
+    if (state.pixels) { state.colors = extractPalette(state.pixels, +countRange.value); render(); }
+  });
+
+  swatchesEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.swatch-btn');
+    if (btn) copy(btn.dataset.copy);
+  });
+
+  $('jsonBtn').addEventListener('click', saveJSON);
+  $('pngBtn').addEventListener('click', savePNG);
+  $('cssBtn').addEventListener('click', copyCSS);
+  $('shareBtn').addEventListener('click', share);
+  $('copyShareBtn').addEventListener('click', () => copy(shareUrl.value, 'Enlace copiado al portapapeles'));
+
+  render();
+  loadFromUrl();
+})();
+</script>
+</body>
+</html>

@@ -32,22 +32,31 @@ Las diferentes implementaciones pueden variar en varios aspectos:
 | GPT-4 Turbo           | Color Thief (CDN)    | Vanilla CSS  | ✅                 | ✅        | ⭐⭐⭐⭐       |
 | Gemini 2.5 Pro        | Color Thief (Integrado)| Vanilla CSS  | ✅                 | ✅        | ⭐⭐⭐⭐⭐     |
 | Deepsite              | Color Thief (CDN)    | Tailwind CSS | ✅                 | ✅        | ⭐⭐⭐⭐       |
+| Gemini Helium         | K-means++ (`getImageData()`) | Vanilla CSS | ✅            | ✅        | ⭐⭐⭐⭐⭐     |
+| Claude Opus 5.5       | Median Cut + K-means (propio, sin librerías) | Vanilla CSS  | ✅                 | ✅        | ⭐⭐⭐⭐⭐     |
+| GPT-6.3 Astra         | K-means ponderado sobre un histograma RGB | Vanilla CSS | ✅ | ✅ | Sin medir |
 
 ## 📸 Screenshots
 
-| GPT-4 Turbo | Gemini 2.5 Pro | Deepsite |
-|:-----:|:----------:|:---------:|
-| ![GPT-4 Turbo](images/GPT_4_Turbo.png) | ![Gemini 2.5 Pro](images/Gemini_2.5_Pro_Preview_03_25.png) | ![Deepsite](images/Deepsite.png) |
+| GPT-4 Turbo | Gemini 2.5 Pro | Deepsite | Gemini Helium | Claude Opus 5.5 | GPT-6.3 Astra |
+|:-----:|:----------:|:---------:|:-------------:|:---------:|:---------:|
+| ![GPT-4 Turbo](images/GPT_4_Turbo.png) | ![Gemini 2.5 Pro](images/Gemini_2.5_Pro_Preview_03_25.png) | ![Deepsite](images/Deepsite.png) | ![Gemini Helium](images/Gemini_Helium.png) | ![Claude Opus 5.5](images/Claude_Opus_5.5.png) | [![GPT-6.3 Astra](images/GPT-6.3_Astra.png)](images/GPT-6.3_Astra.png) |
 
 ## 📜 Conclusión 🤔
 
-Los extractores de paleta de colores son herramientas versátiles que pueden implementarse de diversas formas, cada una con sus ventajas y desafíos. En este experimento, hemos analizado tres implementaciones diferentes generadas por modelos de lenguaje, evaluando su enfoque técnico y características.
+Los extractores de paleta de colores son herramientas versátiles que pueden implementarse de diversas formas, cada una con sus ventajas y desafíos. En este experimento, hemos analizado distintas implementaciones generadas por modelos de lenguaje, evaluando su enfoque técnico y características.
 
 La implementación de Gemini 2.5 Pro destaca por tener el algoritmo Color Thief integrado directamente en su código, ofreciendo un mejor control sobre el procesamiento y manejo de errores más robusto. Incluye optimizaciones específicas como el uso de `willReadFrequently: true` para el contexto del canvas, mejorando el rendimiento en operaciones repetitivas de lectura de píxeles.
 
 Las implementaciones de GPT-4 Turbo y Deepsite utilizan Color Thief a través de CDN, lo que simplifica el código pero depende de servicios externos. Deepsite complementa esto con una interfaz moderna utilizando Tailwind CSS, mejorando significativamente la experiencia visual.
 
-La comparación de estos extractores demuestra que los modelos de lenguaje actuales pueden generar código funcional y sofisticado para casos de uso prácticos. Las tres implementaciones ofrecen funcionalidades similares (extracción de colores, edición manual, guardado en JSON y compartir mediante enlaces), pero con diferentes enfoques técnicos y de diseño.
+La implementación de Claude Opus 5.5 prescinde por completo de librerías externas: lee los píxeles con `canvas.getImageData()`, aplica cuantización *Median Cut*, refina los centros con *K-means* (usando la distancia perceptual "redmean") y realiza una selección con diversidad para evitar tonos casi duplicados, mostrando además el porcentaje de cada color. Añade extras como selector del número de colores (5–10), arrastrar y soltar o pegar imágenes, copia de HEX/RGB con un clic, exportación a JSON, PNG y variables CSS, enlaces compartibles con `URLSearchParams` y una imagen de ejemplo generada en canvas (`?demo=1`).
+
+GPT-6.3 Astra funciona sin conexión ni dependencias. Al subir o arrastrar una imagen, lee los píxeles con Canvas, pondera los tonos por su opacidad y agrupa los colores con *K-means*. Muestra seis muestras editables de oscuro a claro. Si hay menos tonos, repite los disponibles. Se puede copiar cada código HEX o RGB y descargar la paleta en JSON.
+
+El enlace de Astra incluye los colores en el parámetro `palette`, no la imagen. Si el HTML está publicado, basta con abrir el enlace. Si se usa un archivo local, quien reciba el enlace debe abrir su copia del HTML, pulsar **Compartir**, pegar el enlace y seleccionar **Abrir**.
+
+La comparación de estos extractores demuestra que los modelos de lenguaje actuales pueden generar código funcional y sofisticado para casos de uso prácticos. Las implementaciones ofrecen funcionalidades similares (extracción de colores, edición manual, guardado en JSON y compartir mediante enlaces), pero con diferentes enfoques técnicos y de diseño.
 
 Estas herramientas pueden servir como base para proyectos más complejos de diseño y análisis de color, siendo particularmente útiles para desarrolladores y diseñadores que buscan mantener coherencia en sus proyectos visuales.
 
@@ -58,6 +67,9 @@ A continuación, encontrarás los enlaces a los archivos HTML de cada implementa
 - <a href="extractor_paleta_colores_GPT_4_Turbo.html" target="_blank">Extractor de Paleta de Colores - Implementación GPT-4 Turbo</a>
 - <a href="extractor_paleta_colores_Gemini_2.5_Pro_Preview_03_25.html" target="_blank">Extractor de Paleta de Colores - Implementación Gemini 2.5 Pro</a>
 - <a href="extractor_paleta_colores_Deepsite.html" target="_blank">Extractor de Paleta de Colores - Implementación Deepsite</a>
+- <a href="extractor_paleta_colores_Gemini_Helium.html" target="_blank">Extractor de Paleta de Colores - Implementación Gemini Helium</a>
+- <a href="extractor_paleta_colores_Claude_Opus_5.5.html" target="_blank">Extractor de Paleta de Colores - Implementación Claude Opus 5.5</a>
+- <a href="extractor_paleta_colores_GPT-6.3_Astra.html" target="_blank">Extractor de Paleta de Colores - Implementación GPT-6.3 Astra</a>
 
 ## 🔗 Referencias
 
